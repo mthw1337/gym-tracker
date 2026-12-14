@@ -1,0 +1,152 @@
+package com.example.mygymtracker.util
+
+import com.example.mygymtracker.data.local.BodyMeasurementEntity
+import com.example.mygymtracker.data.local.SetWithDate
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.temporal.WeekFields
+import java.util.Locale
+import kotlin.math.roundToInt
+
+data class ChartDataPoint(
+    val label: String,
+    val value: Float,
+    val dateMillis: Long
+)
+
+enum class ExerciseMetric(val title: String, val unit: String) {
+    MAX_WEIGHT("Maksymalny ciężar", "kg"),
+    VOLUME("Objętość treningowa", "kg"),
+    ESTIMATED_1RM("Szacowane 1RM", "kg")
+}
+
+enum class BodyMetric(val title: String, val unit: String) {
+    WEIGHT("Masa ciała", "kg"),
+    THIGH("Obwód uda", "cm"),
+    ABDOMEN("Obwód brzucha", "cm"),
+    CHEST("Obwód klatki", "cm"),
+    ARM("Obwód ramienia", "cm")
+}
+
+enum class WeightAggregation(val title: String) {
+    DAILY("Wszystkie"),
+    WEEKLY("Śr. tygodniowa"),
+    MONTHLY("Śr. miesięczna")
+}
+
+object StatsCalculator {
+
+    private val shortDateFormatter = DateTimeFormatter.ofPattern("dd.MM")
+    private val monthFormatter = DateTimeFormatter.ofPattern("MM.yyyy")
+
+    /**
+     * Wzór Epleya na szacowane 1RM: weight * (1 + reps / 30.0)
+     */
+    fun estimate1RM(weightKg: Double, reps: Int): Double {
+        if (reps <= 1) return weightKg
+        return weightKg * (1.0 + reps / 30.0)
+    }
+
+    fun buildExerciseChartPoints(
+        sets: List<SetWithDate>,
+        metric: ExerciseMetric
+    ): List<ChartDataPoint> {
+        if (sets.isEmpty()) return emptyList()
+
+        val bySession = sets.groupBy { it.sessionId }
+        return bySession.values.map { sessionSets ->
+            val first = sessionSets.first()
+            val localDate = millisToLocalDate(first.dateMillis)
+            val metricValue = when (metric) {
+                ExerciseMetric.MAX_WEIGHT -> sessionSets.maxOf { it.weightKg }
+                ExerciseMetric.VOLUME -> sessionSets.sumOf { it.weightKg * it.reps }
+                ExerciseMetric.ESTIMATED_1RM -> sessionSets.maxOf { estimate1RM(it.weightKg, it.reps) }
+            }
+            ChartDataPoint(
+                label = localDate.format(shortDateFormatter),
+                value = ((metricValue * 10.0).roundToInt() / 10.0).toFloat(),
+                dateMillis = first.dateMillis
+            )
+        }.sortedBy { it.dateMillis }
+    }
+
+    fun buildBodyChartPoints(
+        measurements: List<BodyMeasurementEntity>,
+        metric: BodyMetric,
+        aggregation: WeightAggregation
+    ): List<ChartDataPoint> {
+        val raw = measurements.mapNotNull { m ->
+            val v = when (metric) {
+                BodyMetric.WEIGHT -> m.weightKg
+                BodyMetric.THIGH -> m.thighCm
+                BodyMetric.ABDOMEN -> m.abdomenCm
+                BodyMetric.CHEST -> m.chestCm
+                BodyMetric.ARM -> m.armCm
+            }
+            if (v != null) Triple(millisToLocalDate(m.dateMillis), m.dateMillis, v) else null
+        }.sortedBy { it.second }
+
+        if (raw.isEmpty()) return emptyList()
+
+        if (metric != BodyMetric.WEIGHT || aggregation == WeightAggregation.DAILY) {
+            return raw.map { (date, millis, value) ->
+                ChartDataPoint(
+                    label = date.format(shortDateFormatter),
+                    value = ((value * 10.0).roundToInt() / 10.0).toFloat(),
+                    dateMillis = millis
+                )
+            }
+        }
+
+        return when (aggregation) {
+            WeightAggregation.WEEKLY -> {
+                val weekFields = WeekFields.of(Locale.getDefault())
+                raw.groupBy { (date, _, _) ->
+                    val year = date.get(weekFields.weekBasedYear())
+                    val week = date.get(weekFields.weekOfWeekBasedYear())
+                    year to week
+                }.map { (yearWeek, entries) ->
+                    val avg = entries.map { it.third }.average()
+                    ChartDataPoint(
+                        label = "T${yearWeek.second}",
+                        value = ((avg * 10.0).roundToInt() / 10.0).toFloat(),
+                        dateMillis = entries.last().second
+                    )
+                }
+            }
+            WeightAggregation.MONTHLY -> {
+                raw.groupBy { (date, _, _) ->
+                    date.year to date.monthValue
+                }.map { (_, entries) ->
+                    val avg = entries.map { it.third }.average()
+                    val sampleDate = entries.first().first
+                    ChartDataPoint(
+                        label = sampleDate.format(monthFormatter),
+                        value = ((avg * 10.0).roundToInt() / 10.0).toFloat(),
+                        dateMillis = entries.last().second
+                    )
+                }
+            }
+            else -> emptyList()
+        }
+    }
+
+    fun calculateRecentWeightAverage(
+        measurements: List<BodyMeasurementEntity>,
+        days: Long
+    ): Double? {
+        val cutoff = LocalDate.now().minusDays(days)
+        val valid = measurements.mapNotNull { m ->
+            val w = m.weightKg ?: return@mapNotNull null
+            val date = millisToLocalDate(m.dateMillis)
+            if (!date.isBefore(cutoff)) w else null
+        }
+        return if (valid.isEmpty()) null else (valid.average() * 10.0).roundToInt() / 10.0
+    }
+
+    fun millisToLocalDate(millis: Long): LocalDate {
+        return Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).toLocalDate()
+    }
+}
