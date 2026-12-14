@@ -27,7 +27,9 @@ enum class BodyMetric(val title: String, val unit: String) {
     THIGH("Obwód uda", "cm"),
     ABDOMEN("Obwód brzucha", "cm"),
     CHEST("Obwód klatki", "cm"),
-    ARM("Obwód ramienia", "cm")
+    ARM("Obwód ramienia", "cm"),
+    CALF("Obwód łydki", "cm"),
+    GLUTES("Obwód pośladków", "cm")
 }
 
 enum class WeightAggregation(val title: String) {
@@ -84,6 +86,8 @@ object StatsCalculator {
                 BodyMetric.ABDOMEN -> m.abdomenCm
                 BodyMetric.CHEST -> m.chestCm
                 BodyMetric.ARM -> m.armCm
+                BodyMetric.CALF -> m.calfCm
+                BodyMetric.GLUTES -> m.glutesCm
             }
             if (v != null) Triple(millisToLocalDate(m.dateMillis), m.dateMillis, v) else null
         }.sortedBy { it.second }

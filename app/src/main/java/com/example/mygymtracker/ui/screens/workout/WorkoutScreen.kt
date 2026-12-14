@@ -16,6 +16,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -30,7 +31,9 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -42,7 +45,9 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -67,6 +72,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -84,6 +90,7 @@ import com.example.mygymtracker.ui.components.RestTimerBar
 import com.example.mygymtracker.ui.components.SettingsGearButton
 import com.example.mygymtracker.ui.i18n.LocalAppStrings
 import com.example.mygymtracker.util.RestTimerManager
+import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -111,7 +118,8 @@ private fun formatSetLineWithDrops(entries: List<WorkoutSetEntity>): String {
 fun WorkoutScreen(
     viewModel: WorkoutViewModel,
     timerManager: RestTimerManager,
-    appPreferences: AppPreferences
+    appPreferences: AppPreferences,
+    scrollToTimerTrigger: Int = 0
 ) {
     val strings = LocalAppStrings.current
     val uiState by viewModel.uiState.collectAsState()
@@ -120,6 +128,9 @@ fun WorkoutScreen(
     val activeExercises by viewModel.activeExercisesWithGroups.collectAsState()
     val allExercises by viewModel.allExercises.collectAsState()
     val history by viewModel.sessionHistory.collectAsState()
+
+    val isTimerRunning by timerManager.isRunning.collectAsState()
+    val remainingSeconds by timerManager.remainingSeconds.collectAsState()
 
     var selectedTab by remember { mutableIntStateOf(0) }
     var showAddExerciseDialog by remember { mutableStateOf(false) }
@@ -130,8 +141,17 @@ fun WorkoutScreen(
     var selectedHistorySession by remember { mutableStateOf<SessionWithSets?>(null) }
     var sessionPendingDeletion by remember { mutableStateOf<SessionWithSets?>(null) }
 
+    val workoutListState = rememberLazyListState()
+    val coroutineScope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     val dateFormatter = remember { SimpleDateFormat("dd.MM.yyyy", Locale.getDefault()) }
+
+    LaunchedEffect(scrollToTimerTrigger) {
+        if (scrollToTimerTrigger > 0) {
+            selectedTab = 0
+            workoutListState.animateScrollToItem(0)
+        }
+    }
 
     LaunchedEffect(workoutTypesWithGroups) {
         if (uiState.selectedTypeId == null && workoutTypesWithGroups.isNotEmpty()) {
@@ -153,7 +173,51 @@ fun WorkoutScreen(
                 actions = { SettingsGearButton(appPreferences = appPreferences) }
             )
         },
-        snackbarHost = { SnackbarHost(snackbarHostState) }
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+        floatingActionButton = {
+            if (selectedTab == 0) {
+                if (isTimerRunning) {
+                    val mins = remainingSeconds / 60
+                    val secs = remainingSeconds % 60
+                    ExtendedFloatingActionButton(
+                        onClick = {
+                            coroutineScope.launch {
+                                workoutListState.animateScrollToItem(0)
+                            }
+                        },
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                        icon = {
+                            Icon(
+                                imageVector = Icons.Default.Timer,
+                                contentDescription = strings.scrollToTimerDesc
+                            )
+                        },
+                        text = {
+                            Text(
+                                text = String.format(Locale.getDefault(), "%02d:%02d", mins, secs),
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    )
+                } else {
+                    FloatingActionButton(
+                        onClick = {
+                            coroutineScope.launch {
+                                workoutListState.animateScrollToItem(0)
+                            }
+                        },
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.KeyboardArrowUp,
+                            contentDescription = strings.scrollToTimerDesc
+                        )
+                    }
+                }
+            }
+        }
     ) { padding ->
         Column(
             modifier = Modifier
@@ -183,8 +247,9 @@ fun WorkoutScreen(
                 }
 
                 LazyColumn(
+                    state = workoutListState,
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(16.dp),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 88.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     if (uiState.editingSessionId != null) {

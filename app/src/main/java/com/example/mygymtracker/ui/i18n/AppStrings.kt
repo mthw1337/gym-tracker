@@ -72,6 +72,7 @@ data class AppStrings(
     val removeExerciseDesc: String,
     val expandExerciseDesc: String,
     val collapseExerciseDesc: String,
+    val scrollToTimerDesc: String,
 
     // Timer
     val restTimerTitle: String,
@@ -132,6 +133,9 @@ data class AppStrings(
     val abdomenCm: String,
     val chestCm: String,
     val armCm: String,
+    val calfCm: String,
+    val glutesCm: String,
+    val circumferencesOptionalHint: String,
     val noMeasurementsYet: String,
     val deleteMeasurementTitle: String,
     val deleteMeasurementConfirm: String
@@ -171,6 +175,8 @@ data class AppStrings(
             BodyMetric.ABDOMEN -> "Abdomen"
             BodyMetric.CHEST -> "Chest"
             BodyMetric.ARM -> "Arm"
+            BodyMetric.CALF -> "Calf"
+            BodyMetric.GLUTES -> "Glutes"
         }
     }
 
@@ -249,6 +255,7 @@ val PolishStrings = AppStrings(
     removeExerciseDesc = "Usuń ćwiczenie",
     expandExerciseDesc = "Rozwiń ćwiczenie",
     collapseExerciseDesc = "Zakończ i zwiń ćwiczenie",
+    scrollToTimerDesc = "Przewiń na górę do stopera",
 
     restTimerTitle = "Przerwa",
     timerStart = "Start",
@@ -307,6 +314,9 @@ val PolishStrings = AppStrings(
     abdomenCm = "Brzuch (cm)",
     chestCm = "Klatka (cm)",
     armCm = "Ramię (cm)",
+    calfCm = "Łydka (cm)",
+    glutesCm = "Pośladki (cm)",
+    circumferencesOptionalHint = "Wpisz wybrane obwody (nie trzeba uzupełniać wszystkich):",
     noMeasurementsYet = "Brak zapisanych pomiarów.",
     deleteMeasurementTitle = "Usuń pomiar",
     deleteMeasurementConfirm = "Czy na pewno chcesz usunąć ten wpis pomiarowy?"
@@ -377,6 +387,7 @@ val EnglishStrings = AppStrings(
     removeExerciseDesc = "Remove exercise",
     expandExerciseDesc = "Expand exercise",
     collapseExerciseDesc = "Finish and collapse exercise",
+    scrollToTimerDesc = "Scroll up to rest timer",
 
     restTimerTitle = "Rest",
     timerStart = "Start",
@@ -435,6 +446,9 @@ val EnglishStrings = AppStrings(
     abdomenCm = "Abdomen (cm)",
     chestCm = "Chest (cm)",
     armCm = "Arm (cm)",
+    calfCm = "Calf (cm)",
+    glutesCm = "Glutes (cm)",
+    circumferencesOptionalHint = "Fill in any measurements (not all fields are required):",
     noMeasurementsYet = "No measurements saved yet.",
     deleteMeasurementTitle = "Delete measurement",
     deleteMeasurementConfirm = "Are you sure you want to delete this measurement entry?"

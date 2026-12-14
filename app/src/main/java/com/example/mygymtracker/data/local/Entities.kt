@@ -182,7 +182,9 @@ data class BodyMeasurementEntity(
     val thighCm: Double? = null,
     val abdomenCm: Double? = null,
     val chestCm: Double? = null,
-    val armCm: Double? = null
+    val armCm: Double? = null,
+    val calfCm: Double? = null,
+    val glutesCm: Double? = null
 )
 
 data class SessionWithSets(

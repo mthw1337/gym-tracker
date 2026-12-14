@@ -25,6 +25,8 @@ data class CircumferenceFormState(
     val abdomenInput: String = "",
     val chestInput: String = "",
     val armInput: String = "",
+    val calfInput: String = "",
+    val glutesInput: String = "",
     val showValidationErrors: Boolean = false
 )
 
@@ -55,7 +57,7 @@ class MeasurementsViewModel(private val repository: GymRepository) : ViewModel()
         val weight = f.weightInput.replace(',', '.').toDoubleOrNull()
         if (weight == null || weight <= 0.0) {
             _weightForm.update { it.copy(showValidationErrors = true) }
-            _message.value = "Wpisz poprawną masę ciała (kg)."
+            _message.value = "Wpisz poprawną masę ciała (kg) / Enter a valid body weight (kg)."
             return
         }
 
@@ -67,7 +69,7 @@ class MeasurementsViewModel(private val repository: GymRepository) : ViewModel()
                 )
             )
             _weightForm.value = WeightFormState(dateMillis = f.dateMillis)
-            _message.value = "Zapisano pomiar wagi!"
+            _message.value = "Zapisano pomiar wagi! / Weight saved!"
         }
     }
 
@@ -76,7 +78,9 @@ class MeasurementsViewModel(private val repository: GymRepository) : ViewModel()
             val hasCircumferences = item.thighCm != null ||
                     item.abdomenCm != null ||
                     item.chestCm != null ||
-                    item.armCm != null
+                    item.armCm != null ||
+                    item.calfCm != null ||
+                    item.glutesCm != null
 
             if (hasCircumferences) {
                 repository.updateMeasurement(item.copy(weightKg = null))
@@ -86,12 +90,14 @@ class MeasurementsViewModel(private val repository: GymRepository) : ViewModel()
         }
     }
 
-    // Zakładka: Obwody (wszystkie 4 pola wymagane)
+    // Zakładka: Obwody (wystarczy uzupełnić dowolny 1 lub więcej obwodów)
     fun updateCircumferenceDate(millis: Long) = _circumferenceForm.update { it.copy(dateMillis = millis) }
-    fun updateThigh(v: String) = _circumferenceForm.update { it.copy(thighInput = v) }
-    fun updateAbdomen(v: String) = _circumferenceForm.update { it.copy(abdomenInput = v) }
-    fun updateChest(v: String) = _circumferenceForm.update { it.copy(chestInput = v) }
-    fun updateArm(v: String) = _circumferenceForm.update { it.copy(armInput = v) }
+    fun updateThigh(v: String) = _circumferenceForm.update { it.copy(thighInput = v, showValidationErrors = false) }
+    fun updateAbdomen(v: String) = _circumferenceForm.update { it.copy(abdomenInput = v, showValidationErrors = false) }
+    fun updateChest(v: String) = _circumferenceForm.update { it.copy(chestInput = v, showValidationErrors = false) }
+    fun updateArm(v: String) = _circumferenceForm.update { it.copy(armInput = v, showValidationErrors = false) }
+    fun updateCalf(v: String) = _circumferenceForm.update { it.copy(calfInput = v, showValidationErrors = false) }
+    fun updateGlutes(v: String) = _circumferenceForm.update { it.copy(glutesInput = v, showValidationErrors = false) }
 
     fun saveCircumferences() {
         val f = _circumferenceForm.value
@@ -99,10 +105,12 @@ class MeasurementsViewModel(private val repository: GymRepository) : ViewModel()
         val abdomen = f.abdomenInput.replace(',', '.').toDoubleOrNull()?.takeIf { it > 0.0 }
         val chest = f.chestInput.replace(',', '.').toDoubleOrNull()?.takeIf { it > 0.0 }
         val arm = f.armInput.replace(',', '.').toDoubleOrNull()?.takeIf { it > 0.0 }
+        val calf = f.calfInput.replace(',', '.').toDoubleOrNull()?.takeIf { it > 0.0 }
+        val glutes = f.glutesInput.replace(',', '.').toDoubleOrNull()?.takeIf { it > 0.0 }
 
-        if (thigh == null || abdomen == null || chest == null || arm == null) {
+        if (listOf(thigh, abdomen, chest, arm, calf, glutes).all { it == null }) {
             _circumferenceForm.update { it.copy(showValidationErrors = true) }
-            _message.value = "Uzupełnij wszystkie 4 obwody (udo, brzuch, klatka, ramię)."
+            _message.value = "Wpisz przynajmniej jeden obwód / Enter at least one measurement."
             return
         }
 
@@ -113,11 +121,13 @@ class MeasurementsViewModel(private val repository: GymRepository) : ViewModel()
                     thighCm = thigh,
                     abdomenCm = abdomen,
                     chestCm = chest,
-                    armCm = arm
+                    armCm = arm,
+                    calfCm = calf,
+                    glutesCm = glutes
                 )
             )
             _circumferenceForm.value = CircumferenceFormState(dateMillis = f.dateMillis)
-            _message.value = "Zapisano pomiary obwodów!"
+            _message.value = "Zapisano pomiary obwodów! / Measurements saved!"
         }
     }
 
@@ -129,7 +139,9 @@ class MeasurementsViewModel(private val repository: GymRepository) : ViewModel()
                         thighCm = null,
                         abdomenCm = null,
                         chestCm = null,
-                        armCm = null
+                        armCm = null,
+                        calfCm = null,
+                        glutesCm = null
                     )
                 )
             } else {

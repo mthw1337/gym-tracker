@@ -223,17 +223,14 @@ fun MeasurementsScreen(
             } else {
                 val circHistory = remember(measurements) {
                     measurements.filter {
-                        it.thighCm != null || it.abdomenCm != null || it.chestCm != null || it.armCm != null
+                        it.thighCm != null ||
+                                it.abdomenCm != null ||
+                                it.chestCm != null ||
+                                it.armCm != null ||
+                                it.calfCm != null ||
+                                it.glutesCm != null
                     }
                 }
-                val thighInvalid = circForm.showValidationErrors &&
-                        (circForm.thighInput.replace(',', '.').toDoubleOrNull()?.let { it <= 0.0 } ?: true)
-                val abdomenInvalid = circForm.showValidationErrors &&
-                        (circForm.abdomenInput.replace(',', '.').toDoubleOrNull()?.let { it <= 0.0 } ?: true)
-                val chestInvalid = circForm.showValidationErrors &&
-                        (circForm.chestInput.replace(',', '.').toDoubleOrNull()?.let { it <= 0.0 } ?: true)
-                val armInvalid = circForm.showValidationErrors &&
-                        (circForm.armInput.replace(',', '.').toDoubleOrNull()?.let { it <= 0.0 } ?: true)
 
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
@@ -264,7 +261,7 @@ fun MeasurementsScreen(
                                 }
 
                                 Text(
-                                    text = if (isPolish) "Wypełnij wszystkie 4 obwody:" else "Fill in all 4 measurements:",
+                                    text = strings.circumferencesOptionalHint,
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -273,8 +270,8 @@ fun MeasurementsScreen(
                                     OutlinedTextField(
                                         value = circForm.thighInput,
                                         onValueChange = { viewModel.updateThigh(it) },
-                                        label = { Text("${strings.thighCm} *") },
-                                        isError = thighInvalid,
+                                        label = { Text(strings.thighCm) },
+                                        isError = circForm.showValidationErrors,
                                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                         singleLine = true,
                                         modifier = Modifier.weight(1f)
@@ -282,8 +279,8 @@ fun MeasurementsScreen(
                                     OutlinedTextField(
                                         value = circForm.abdomenInput,
                                         onValueChange = { viewModel.updateAbdomen(it) },
-                                        label = { Text("${strings.abdomenCm} *") },
-                                        isError = abdomenInvalid,
+                                        label = { Text(strings.abdomenCm) },
+                                        isError = circForm.showValidationErrors,
                                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                         singleLine = true,
                                         modifier = Modifier.weight(1f)
@@ -294,8 +291,8 @@ fun MeasurementsScreen(
                                     OutlinedTextField(
                                         value = circForm.chestInput,
                                         onValueChange = { viewModel.updateChest(it) },
-                                        label = { Text("${strings.chestCm} *") },
-                                        isError = chestInvalid,
+                                        label = { Text(strings.chestCm) },
+                                        isError = circForm.showValidationErrors,
                                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                         singleLine = true,
                                         modifier = Modifier.weight(1f)
@@ -303,8 +300,29 @@ fun MeasurementsScreen(
                                     OutlinedTextField(
                                         value = circForm.armInput,
                                         onValueChange = { viewModel.updateArm(it) },
-                                        label = { Text("${strings.armCm} *") },
-                                        isError = armInvalid,
+                                        label = { Text(strings.armCm) },
+                                        isError = circForm.showValidationErrors,
+                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                        singleLine = true,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
+
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    OutlinedTextField(
+                                        value = circForm.calfInput,
+                                        onValueChange = { viewModel.updateCalf(it) },
+                                        label = { Text(strings.calfCm) },
+                                        isError = circForm.showValidationErrors,
+                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                        singleLine = true,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    OutlinedTextField(
+                                        value = circForm.glutesInput,
+                                        onValueChange = { viewModel.updateGlutes(it) },
+                                        label = { Text(strings.glutesCm) },
+                                        isError = circForm.showValidationErrors,
                                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                         singleLine = true,
                                         modifier = Modifier.weight(1f)
@@ -359,12 +377,16 @@ fun MeasurementsScreen(
                                     val abdomenLabel = if (isPolish) "Brzuch" else "Abdomen"
                                     val chestLabel = if (isPolish) "Klatka" else "Chest"
                                     val armLabel = if (isPolish) "Ramię" else "Arm"
+                                    val calfLabel = if (isPolish) "Łydka" else "Calf"
+                                    val glutesLabel = if (isPolish) "Pośladki" else "Glutes"
 
                                     val parts = buildList {
                                         m.thighCm?.let { add("$thighLabel: $it cm") }
                                         m.abdomenCm?.let { add("$abdomenLabel: $it cm") }
                                         m.chestCm?.let { add("$chestLabel: $it cm") }
                                         m.armCm?.let { add("$armLabel: $it cm") }
+                                        m.calfCm?.let { add("$calfLabel: $it cm") }
+                                        m.glutesCm?.let { add("$glutesLabel: $it cm") }
                                     }
                                     Text(
                                         text = parts.joinToString(" • "),

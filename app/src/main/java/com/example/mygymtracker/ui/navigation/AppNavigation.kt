@@ -12,6 +12,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -56,7 +57,8 @@ fun AppNavigation(
     repository: GymRepository,
     backupManager: BackupManager,
     timerManager: RestTimerManager,
-    appPreferences: AppPreferences
+    appPreferences: AppPreferences,
+    openTimerTrigger: Int = 0
 ) {
     val strings = LocalAppStrings.current
     val navController = rememberNavController()
@@ -66,6 +68,18 @@ fun AppNavigation(
         BottomNavItem.Stats,
         BottomNavItem.Manage
     )
+
+    LaunchedEffect(openTimerTrigger) {
+        if (openTimerTrigger > 0) {
+            navController.navigate(BottomNavItem.Workout.route) {
+                popUpTo(navController.graph.findStartDestination().id) {
+                    saveState = true
+                }
+                launchSingleTop = true
+                restoreState = true
+            }
+        }
+    }
 
     Scaffold(
         bottomBar = {
@@ -102,7 +116,8 @@ fun AppNavigation(
                 WorkoutScreen(
                     viewModel = vm,
                     timerManager = timerManager,
-                    appPreferences = appPreferences
+                    appPreferences = appPreferences,
+                    scrollToTimerTrigger = openTimerTrigger
                 )
             }
             composable(BottomNavItem.Measurements.route) {

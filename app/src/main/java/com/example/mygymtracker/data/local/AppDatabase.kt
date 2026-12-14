@@ -25,7 +25,7 @@ import kotlinx.coroutines.sync.withLock
         WorkoutSetEntity::class,
         BodyMeasurementEntity::class
     ],
-    version = 5,
+    version = 6,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -208,6 +208,13 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `body_measurements` ADD COLUMN `calfCm` REAL")
+                db.execSQL("ALTER TABLE `body_measurements` ADD COLUMN `glutesCm` REAL")
+            }
+        }
+
         private class OpenDatabaseCallback(private val appContext: Context) : Callback() {
             override fun onOpen(db: SupportSQLiteDatabase) {
                 super.onOpen(db)
@@ -225,7 +232,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "my_gym_tracker.db"
                 )
-                    .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+                    .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
                     .addCallback(OpenDatabaseCallback(appContext))
                     .build()
                 INSTANCE = instance
