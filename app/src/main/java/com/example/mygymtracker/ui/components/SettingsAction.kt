@@ -42,6 +42,7 @@ import com.example.mygymtracker.data.preferences.AppAccentColor
 import com.example.mygymtracker.data.preferences.AppLanguage
 import com.example.mygymtracker.data.preferences.AppPreferences
 import com.example.mygymtracker.data.preferences.AppThemeMode
+import com.example.mygymtracker.data.preferences.UnitSystem
 import com.example.mygymtracker.ui.i18n.LocalAppStrings
 
 @Composable
@@ -102,7 +103,28 @@ fun SettingsDialog(
                     }
                 }
 
-                // 2. Motyw jasny / ciemny / systemowy
+                // 2. Jednostki miar
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        text = strings.settingsUnits,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(
+                            selected = settings.unitSystem == UnitSystem.METRIC,
+                            onClick = { appPreferences.setUnitSystem(UnitSystem.METRIC) },
+                            label = { Text(strings.settingsUnitsMetric) }
+                        )
+                        FilterChip(
+                            selected = settings.unitSystem == UnitSystem.IMPERIAL,
+                            onClick = { appPreferences.setUnitSystem(UnitSystem.IMPERIAL) },
+                            label = { Text(strings.settingsUnitsImperial) }
+                        )
+                    }
+                }
+
+                // 3. Motyw jasny / ciemny / systemowy
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
                         text = strings.settingsTheme,
@@ -128,7 +150,7 @@ fun SettingsDialog(
                     }
                 }
 
-                // 3. Kolor motywu
+                // 4. Kolor motywu
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
                         text = strings.settingsAccentColor,

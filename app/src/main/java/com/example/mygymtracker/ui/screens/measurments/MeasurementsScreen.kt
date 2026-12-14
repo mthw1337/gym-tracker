@@ -52,6 +52,7 @@ import com.example.mygymtracker.data.preferences.AppLanguage
 import com.example.mygymtracker.data.preferences.AppPreferences
 import com.example.mygymtracker.ui.components.SettingsGearButton
 import com.example.mygymtracker.ui.i18n.LocalAppStrings
+import com.example.mygymtracker.util.UnitConverter
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -70,6 +71,9 @@ fun MeasurementsScreen(
     val strings = LocalAppStrings.current
     val settings by appPreferences.state.collectAsState()
     val isPolish = settings.language == AppLanguage.POLISH
+    val unitSystem = settings.unitSystem
+    val weightUnit = UnitConverter.weightUnit(unitSystem)
+    val lengthUnit = UnitConverter.lengthUnit(unitSystem)
 
     val weightForm by viewModel.weightForm.collectAsState()
     val circForm by viewModel.circumferenceForm.collectAsState()
@@ -154,7 +158,7 @@ fun MeasurementsScreen(
                                 OutlinedTextField(
                                     value = weightForm.weightInput,
                                     onValueChange = { viewModel.updateWeightInput(it) },
-                                    label = { Text(strings.bodyWeightKg) },
+                                    label = { Text("${strings.bodyWeightLabel} ($weightUnit)") },
                                     isError = isWeightInvalid,
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                     singleLine = true,
@@ -162,7 +166,7 @@ fun MeasurementsScreen(
                                 )
 
                                 Button(
-                                    onClick = { viewModel.saveWeight() },
+                                    onClick = { viewModel.saveWeight(unitSystem) },
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Text(if (isPolish) "Zapisz wagę" else "Save weight")
@@ -204,11 +208,13 @@ fun MeasurementsScreen(
                                         style = MaterialTheme.typography.labelMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
-                                    Text(
-                                        text = "${m.weightKg} kg",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.Bold
-                                    )
+                                    m.weightKg?.let { wKg ->
+                                        Text(
+                                            text = UnitConverter.formatWeightWithUnit(wKg, unitSystem),
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
                                 }
                                 IconButton(onClick = { viewModel.deleteWeightEntry(m) }) {
                                     Icon(
@@ -270,7 +276,7 @@ fun MeasurementsScreen(
                                     OutlinedTextField(
                                         value = circForm.thighInput,
                                         onValueChange = { viewModel.updateThigh(it) },
-                                        label = { Text(strings.thighCm) },
+                                        label = { Text("${strings.thighLabel} ($lengthUnit)") },
                                         isError = circForm.showValidationErrors,
                                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                         singleLine = true,
@@ -279,7 +285,7 @@ fun MeasurementsScreen(
                                     OutlinedTextField(
                                         value = circForm.abdomenInput,
                                         onValueChange = { viewModel.updateAbdomen(it) },
-                                        label = { Text(strings.abdomenCm) },
+                                        label = { Text("${strings.abdomenLabel} ($lengthUnit)") },
                                         isError = circForm.showValidationErrors,
                                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                         singleLine = true,
@@ -291,7 +297,7 @@ fun MeasurementsScreen(
                                     OutlinedTextField(
                                         value = circForm.chestInput,
                                         onValueChange = { viewModel.updateChest(it) },
-                                        label = { Text(strings.chestCm) },
+                                        label = { Text("${strings.chestLabel} ($lengthUnit)") },
                                         isError = circForm.showValidationErrors,
                                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                         singleLine = true,
@@ -300,7 +306,7 @@ fun MeasurementsScreen(
                                     OutlinedTextField(
                                         value = circForm.armInput,
                                         onValueChange = { viewModel.updateArm(it) },
-                                        label = { Text(strings.armCm) },
+                                        label = { Text("${strings.armLabel} ($lengthUnit)") },
                                         isError = circForm.showValidationErrors,
                                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                         singleLine = true,
@@ -312,7 +318,7 @@ fun MeasurementsScreen(
                                     OutlinedTextField(
                                         value = circForm.calfInput,
                                         onValueChange = { viewModel.updateCalf(it) },
-                                        label = { Text(strings.calfCm) },
+                                        label = { Text("${strings.calfLabel} ($lengthUnit)") },
                                         isError = circForm.showValidationErrors,
                                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                         singleLine = true,
@@ -321,7 +327,7 @@ fun MeasurementsScreen(
                                     OutlinedTextField(
                                         value = circForm.glutesInput,
                                         onValueChange = { viewModel.updateGlutes(it) },
-                                        label = { Text(strings.glutesCm) },
+                                        label = { Text("${strings.glutesLabel} ($lengthUnit)") },
                                         isError = circForm.showValidationErrors,
                                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                         singleLine = true,
@@ -331,7 +337,7 @@ fun MeasurementsScreen(
 
                                 Spacer(Modifier.height(2.dp))
                                 Button(
-                                    onClick = { viewModel.saveCircumferences() },
+                                    onClick = { viewModel.saveCircumferences(unitSystem) },
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Text(if (isPolish) "Zapisz obwody" else "Save circumferences")
@@ -373,20 +379,13 @@ fun MeasurementsScreen(
                                         style = MaterialTheme.typography.titleSmall,
                                         fontWeight = FontWeight.Bold
                                     )
-                                    val thighLabel = if (isPolish) "Udo" else "Thigh"
-                                    val abdomenLabel = if (isPolish) "Brzuch" else "Abdomen"
-                                    val chestLabel = if (isPolish) "Klatka" else "Chest"
-                                    val armLabel = if (isPolish) "Ramię" else "Arm"
-                                    val calfLabel = if (isPolish) "Łydka" else "Calf"
-                                    val glutesLabel = if (isPolish) "Pośladki" else "Glutes"
-
                                     val parts = buildList {
-                                        m.thighCm?.let { add("$thighLabel: $it cm") }
-                                        m.abdomenCm?.let { add("$abdomenLabel: $it cm") }
-                                        m.chestCm?.let { add("$chestLabel: $it cm") }
-                                        m.armCm?.let { add("$armLabel: $it cm") }
-                                        m.calfCm?.let { add("$calfLabel: $it cm") }
-                                        m.glutesCm?.let { add("$glutesLabel: $it cm") }
+                                        m.thighCm?.let { add("${strings.thighLabel}: ${UnitConverter.formatLengthWithUnit(it, unitSystem)}") }
+                                        m.abdomenCm?.let { add("${strings.abdomenLabel}: ${UnitConverter.formatLengthWithUnit(it, unitSystem)}") }
+                                        m.chestCm?.let { add("${strings.chestLabel}: ${UnitConverter.formatLengthWithUnit(it, unitSystem)}") }
+                                        m.armCm?.let { add("${strings.armLabel}: ${UnitConverter.formatLengthWithUnit(it, unitSystem)}") }
+                                        m.calfCm?.let { add("${strings.calfLabel}: ${UnitConverter.formatLengthWithUnit(it, unitSystem)}") }
+                                        m.glutesCm?.let { add("${strings.glutesLabel}: ${UnitConverter.formatLengthWithUnit(it, unitSystem)}") }
                                     }
                                     Text(
                                         text = parts.joinToString(" • "),

@@ -9,7 +9,9 @@ import com.example.mygymtracker.data.local.MuscleGroupEntity
 import com.example.mygymtracker.data.local.SessionWithSets
 import com.example.mygymtracker.data.local.WorkoutSetEntity
 import com.example.mygymtracker.data.local.WorkoutTypeWithMuscleGroups
+import com.example.mygymtracker.data.preferences.UnitSystem
 import com.example.mygymtracker.data.repository.GymRepository
+import com.example.mygymtracker.util.UnitConverter
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -261,7 +263,7 @@ class WorkoutViewModel(private val repository: GymRepository) : ViewModel() {
         }
     }
 
-    fun fillBlockFromLastSession(blockId: Long) {
+    fun fillBlockFromLastSession(blockId: Long, unitSystem: UnitSystem) {
         _uiState.update { state ->
             state.copy(
                 exerciseBlocks = state.exerciseBlocks.map { block ->
@@ -273,12 +275,12 @@ class WorkoutViewModel(private val repository: GymRepository) : ViewModel() {
                                 .sortedBy { it.dropOrder }
                                 .map { d ->
                                     DropSetDraft(
-                                        weightInput = d.weightKg.toString().removeSuffix(".0"),
+                                        weightInput = UnitConverter.formatWeightNumber(d.weightKg, unitSystem),
                                         repsInput = d.reps.toString()
                                     )
                                 }
                             SetDraft(
-                                weightInput = main.weightKg.toString().removeSuffix(".0"),
+                                weightInput = UnitConverter.formatWeightNumber(main.weightKg, unitSystem),
                                 repsInput = main.reps.toString(),
                                 drops = drops
                             )
@@ -290,7 +292,7 @@ class WorkoutViewModel(private val repository: GymRepository) : ViewModel() {
         }
     }
 
-    fun startEditingSession(sessionWithSets: SessionWithSets) {
+    fun startEditingSession(sessionWithSets: SessionWithSets, unitSystem: UnitSystem) {
         viewModelScope.launch {
             val exerciseMap = allExercises.value.associateBy { it.id }
             val groupedByExercise = sessionWithSets.sets
@@ -307,12 +309,12 @@ class WorkoutViewModel(private val repository: GymRepository) : ViewModel() {
                         .sortedBy { it.dropOrder }
                         .map { d ->
                             DropSetDraft(
-                                weightInput = d.weightKg.toString().removeSuffix(".0"),
+                                weightInput = UnitConverter.formatWeightNumber(d.weightKg, unitSystem),
                                 repsInput = d.reps.toString()
                             )
                         }
                     SetDraft(
-                        weightInput = main.weightKg.toString().removeSuffix(".0"),
+                        weightInput = UnitConverter.formatWeightNumber(main.weightKg, unitSystem),
                         repsInput = main.reps.toString(),
                         drops = drops
                     )
@@ -344,7 +346,7 @@ class WorkoutViewModel(private val repository: GymRepository) : ViewModel() {
         )
     }
 
-    fun saveWorkout() {
+    fun saveWorkout(unitSystem: UnitSystem) {
         val current = _uiState.value
         val typeId = current.selectedTypeId ?: activeWorkoutTypesWithGroups.value.firstOrNull()?.workoutType?.id
         if (typeId == null) {
@@ -360,9 +362,9 @@ class WorkoutViewModel(private val repository: GymRepository) : ViewModel() {
         current.exerciseBlocks.forEachIndexed { exOrder, block ->
             var validSetNumber = 0
             block.sets.forEach { setDraft ->
-                val weight = setDraft.weightInput.replace(',', '.').toDoubleOrNull()
+                val weightKg = UnitConverter.parseWeightToKg(setDraft.weightInput, unitSystem)
                 val reps = setDraft.repsInput.toIntOrNull()
-                if (weight != null && reps != null && reps > 0) {
+                if (weightKg != null && reps != null && reps > 0) {
                     validSetNumber += 1
                     setsToSave.add(
                         WorkoutSetEntity(
@@ -370,7 +372,7 @@ class WorkoutViewModel(private val repository: GymRepository) : ViewModel() {
                             exerciseId = block.exercise.id,
                             exerciseOrder = exOrder,
                             setNumber = validSetNumber,
-                            weightKg = weight,
+                            weightKg = weightKg,
                             reps = reps,
                             isDropSet = false,
                             dropOrder = 0
@@ -378,9 +380,9 @@ class WorkoutViewModel(private val repository: GymRepository) : ViewModel() {
                     )
                     var validDropOrder = 0
                     setDraft.drops.forEach { dropDraft ->
-                        val dWeight = dropDraft.weightInput.replace(',', '.').toDoubleOrNull()
+                        val dWeightKg = UnitConverter.parseWeightToKg(dropDraft.weightInput, unitSystem)
                         val dReps = dropDraft.repsInput.toIntOrNull()
-                        if (dWeight != null && dReps != null && dReps > 0) {
+                        if (dWeightKg != null && dReps != null && dReps > 0) {
                             validDropOrder += 1
                             setsToSave.add(
                                 WorkoutSetEntity(
@@ -388,7 +390,7 @@ class WorkoutViewModel(private val repository: GymRepository) : ViewModel() {
                                     exerciseId = block.exercise.id,
                                     exerciseOrder = exOrder,
                                     setNumber = validSetNumber,
-                                    weightKg = dWeight,
+                                    weightKg = dWeightKg,
                                     reps = dReps,
                                     isDropSet = true,
                                     dropOrder = validDropOrder

@@ -4,7 +4,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.mygymtracker.data.local.BodyMeasurementEntity
+import com.example.mygymtracker.data.preferences.UnitSystem
 import com.example.mygymtracker.data.repository.GymRepository
+import com.example.mygymtracker.util.UnitConverter
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -52,12 +54,12 @@ class MeasurementsViewModel(private val repository: GymRepository) : ViewModel()
     fun updateWeightDate(millis: Long) = _weightForm.update { it.copy(dateMillis = millis) }
     fun updateWeightInput(v: String) = _weightForm.update { it.copy(weightInput = v) }
 
-    fun saveWeight() {
+    fun saveWeight(unitSystem: UnitSystem) {
         val f = _weightForm.value
-        val weight = f.weightInput.replace(',', '.').toDoubleOrNull()
-        if (weight == null || weight <= 0.0) {
+        val weightKg = UnitConverter.parseWeightToKg(f.weightInput, unitSystem)
+        if (weightKg == null || weightKg <= 0.0) {
             _weightForm.update { it.copy(showValidationErrors = true) }
-            _message.value = "Wpisz poprawną masę ciała (kg) / Enter a valid body weight (kg)."
+            _message.value = "Wpisz poprawną masę ciała / Enter a valid body weight."
             return
         }
 
@@ -65,7 +67,7 @@ class MeasurementsViewModel(private val repository: GymRepository) : ViewModel()
             repository.addMeasurement(
                 BodyMeasurementEntity(
                     dateMillis = f.dateMillis,
-                    weightKg = weight
+                    weightKg = weightKg
                 )
             )
             _weightForm.value = WeightFormState(dateMillis = f.dateMillis)
@@ -90,7 +92,7 @@ class MeasurementsViewModel(private val repository: GymRepository) : ViewModel()
         }
     }
 
-    // Zakładka: Obwody (wystarczy uzupełnić dowolny 1 lub więcej obwodów)
+    // Zakładka: Obwody
     fun updateCircumferenceDate(millis: Long) = _circumferenceForm.update { it.copy(dateMillis = millis) }
     fun updateThigh(v: String) = _circumferenceForm.update { it.copy(thighInput = v, showValidationErrors = false) }
     fun updateAbdomen(v: String) = _circumferenceForm.update { it.copy(abdomenInput = v, showValidationErrors = false) }
@@ -99,14 +101,14 @@ class MeasurementsViewModel(private val repository: GymRepository) : ViewModel()
     fun updateCalf(v: String) = _circumferenceForm.update { it.copy(calfInput = v, showValidationErrors = false) }
     fun updateGlutes(v: String) = _circumferenceForm.update { it.copy(glutesInput = v, showValidationErrors = false) }
 
-    fun saveCircumferences() {
+    fun saveCircumferences(unitSystem: UnitSystem) {
         val f = _circumferenceForm.value
-        val thigh = f.thighInput.replace(',', '.').toDoubleOrNull()?.takeIf { it > 0.0 }
-        val abdomen = f.abdomenInput.replace(',', '.').toDoubleOrNull()?.takeIf { it > 0.0 }
-        val chest = f.chestInput.replace(',', '.').toDoubleOrNull()?.takeIf { it > 0.0 }
-        val arm = f.armInput.replace(',', '.').toDoubleOrNull()?.takeIf { it > 0.0 }
-        val calf = f.calfInput.replace(',', '.').toDoubleOrNull()?.takeIf { it > 0.0 }
-        val glutes = f.glutesInput.replace(',', '.').toDoubleOrNull()?.takeIf { it > 0.0 }
+        val thigh = UnitConverter.parseLengthToCm(f.thighInput, unitSystem)?.takeIf { it > 0.0 }
+        val abdomen = UnitConverter.parseLengthToCm(f.abdomenInput, unitSystem)?.takeIf { it > 0.0 }
+        val chest = UnitConverter.parseLengthToCm(f.chestInput, unitSystem)?.takeIf { it > 0.0 }
+        val arm = UnitConverter.parseLengthToCm(f.armInput, unitSystem)?.takeIf { it > 0.0 }
+        val calf = UnitConverter.parseLengthToCm(f.calfInput, unitSystem)?.takeIf { it > 0.0 }
+        val glutes = UnitConverter.parseLengthToCm(f.glutesInput, unitSystem)?.takeIf { it > 0.0 }
 
         if (listOf(thigh, abdomen, chest, arm, calf, glutes).all { it == null }) {
             _circumferenceForm.update { it.copy(showValidationErrors = true) }

@@ -27,6 +27,16 @@ enum class AppThemeMode(val key: String) {
     }
 }
 
+enum class UnitSystem(val key: String) {
+    METRIC("metric"),
+    IMPERIAL("imperial");
+
+    companion object {
+        fun fromKey(key: String?): UnitSystem =
+            entries.find { it.key == key } ?: METRIC
+    }
+}
+
 enum class AppAccentColor(
     val key: String,
     val labelPl: String,
@@ -109,7 +119,8 @@ enum class AppAccentColor(
 data class UserSettingsState(
     val language: AppLanguage = AppLanguage.POLISH,
     val themeMode: AppThemeMode = AppThemeMode.SYSTEM,
-    val accentColor: AppAccentColor = AppAccentColor.GREEN
+    val accentColor: AppAccentColor = AppAccentColor.GREEN,
+    val unitSystem: UnitSystem = UnitSystem.METRIC
 )
 
 class AppPreferences(context: Context) {
@@ -122,7 +133,8 @@ class AppPreferences(context: Context) {
         UserSettingsState(
             language = AppLanguage.fromCode(prefs.getString(KEY_LANGUAGE, null)),
             themeMode = AppThemeMode.fromKey(prefs.getString(KEY_THEME_MODE, null)),
-            accentColor = AppAccentColor.fromKey(prefs.getString(KEY_ACCENT_COLOR, null))
+            accentColor = AppAccentColor.fromKey(prefs.getString(KEY_ACCENT_COLOR, null)),
+            unitSystem = UnitSystem.fromKey(prefs.getString(KEY_UNIT_SYSTEM, null))
         )
     )
     val state: StateFlow<UserSettingsState> = _state.asStateFlow()
@@ -142,9 +154,15 @@ class AppPreferences(context: Context) {
         _state.update { it.copy(accentColor = accentColor) }
     }
 
+    fun setUnitSystem(unitSystem: UnitSystem) {
+        prefs.edit().putString(KEY_UNIT_SYSTEM, unitSystem.key).apply()
+        _state.update { it.copy(unitSystem = unitSystem) }
+    }
+
     companion object {
         private const val KEY_LANGUAGE = "language"
         private const val KEY_THEME_MODE = "theme_mode"
         private const val KEY_ACCENT_COLOR = "accent_color"
+        private const val KEY_UNIT_SYSTEM = "unit_system"
     }
 }

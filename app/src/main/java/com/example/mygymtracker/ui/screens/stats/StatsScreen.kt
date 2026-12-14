@@ -45,6 +45,7 @@ import com.example.mygymtracker.util.BodyMetric
 import com.example.mygymtracker.util.ExerciseMetric
 import com.example.mygymtracker.util.StatsCalculator
 import com.example.mygymtracker.util.WeightAggregation
+import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -53,6 +54,9 @@ fun StatsScreen(
     appPreferences: AppPreferences
 ) {
     val strings = LocalAppStrings.current
+    val settings by appPreferences.state.collectAsState()
+    val unitSystem = settings.unitSystem
+
     val exercises by viewModel.allExercises.collectAsState()
     val selectedExId by viewModel.selectedExerciseId.collectAsState()
     val selectedExMetric by viewModel.selectedExerciseMetric.collectAsState()
@@ -99,8 +103,9 @@ fun StatsScreen(
 
             if (selectedTab == 0) {
                 val selectedExercise = exercises.find { it.id == selectedExId }
-                val chartPoints = remember(exerciseSets, selectedExMetric) {
-                    StatsCalculator.buildExerciseChartPoints(exerciseSets, selectedExMetric)
+                val exUnit = selectedExMetric.unitFor(unitSystem)
+                val chartPoints = remember(exerciseSets, selectedExMetric, unitSystem) {
+                    StatsCalculator.buildExerciseChartPoints(exerciseSets, selectedExMetric, unitSystem)
                 }
 
                 LazyColumn(
@@ -155,7 +160,7 @@ fun StatsScreen(
                     }
 
                     item {
-                        VicoLineChart(points = chartPoints, unit = selectedExMetric.unit)
+                        VicoLineChart(points = chartPoints, unit = exUnit)
                     }
 
                     if (chartPoints.isNotEmpty()) {
@@ -171,17 +176,17 @@ fun StatsScreen(
                             ) {
                                 StatSummaryCard(
                                     title = strings.bestSetLabel,
-                                    value = String.format("%.1f %s", best, selectedExMetric.unit),
+                                    value = String.format(Locale.getDefault(), "%.1f %s", best, exUnit),
                                     modifier = Modifier.weight(1f)
                                 )
                                 StatSummaryCard(
                                     title = strings.latestResultLabel,
-                                    value = String.format("%.1f %s", latest, selectedExMetric.unit),
+                                    value = String.format(Locale.getDefault(), "%.1f %s", latest, exUnit),
                                     modifier = Modifier.weight(1f)
                                 )
                                 StatSummaryCard(
                                     title = strings.changeLabel,
-                                    value = String.format("%+.1f %s", diff, selectedExMetric.unit),
+                                    value = String.format(Locale.getDefault(), "%+.1f %s", diff, exUnit),
                                     modifier = Modifier.weight(1f)
                                 )
                             }
@@ -189,14 +194,15 @@ fun StatsScreen(
                     }
                 }
             } else {
-                val bodyPoints = remember(measurements, selectedBodyMetric, selectedWeightAgg) {
-                    StatsCalculator.buildBodyChartPoints(measurements, selectedBodyMetric, selectedWeightAgg)
+                val bodyUnit = selectedBodyMetric.unitFor(unitSystem)
+                val bodyPoints = remember(measurements, selectedBodyMetric, selectedWeightAgg, unitSystem) {
+                    StatsCalculator.buildBodyChartPoints(measurements, selectedBodyMetric, selectedWeightAgg, unitSystem)
                 }
-                val avg7Days = remember(measurements) {
-                    StatsCalculator.calculateRecentWeightAverage(measurements, 7)
+                val avg7Days = remember(measurements, unitSystem) {
+                    StatsCalculator.calculateRecentWeightAverage(measurements, 7, unitSystem)
                 }
-                val avg30Days = remember(measurements) {
-                    StatsCalculator.calculateRecentWeightAverage(measurements, 30)
+                val avg30Days = remember(measurements, unitSystem) {
+                    StatsCalculator.calculateRecentWeightAverage(measurements, 30, unitSystem)
                 }
 
                 LazyColumn(
@@ -231,7 +237,7 @@ fun StatsScreen(
                     }
 
                     item {
-                        VicoLineChart(points = bodyPoints, unit = selectedBodyMetric.unit)
+                        VicoLineChart(points = bodyPoints, unit = bodyUnit)
                     }
 
                     if (selectedBodyMetric == BodyMetric.WEIGHT) {
@@ -242,12 +248,12 @@ fun StatsScreen(
                             ) {
                                 StatSummaryCard(
                                     title = strings.avg7DaysLabel,
-                                    value = avg7Days?.let { "$it kg" } ?: "—",
+                                    value = avg7Days?.let { "$it $bodyUnit" } ?: "—",
                                     modifier = Modifier.weight(1f)
                                 )
                                 StatSummaryCard(
                                     title = strings.avg30DaysLabel,
-                                    value = avg30Days?.let { "$it kg" } ?: "—",
+                                    value = avg30Days?.let { "$it $bodyUnit" } ?: "—",
                                     modifier = Modifier.weight(1f)
                                 )
                             }
@@ -265,12 +271,12 @@ fun StatsScreen(
                             ) {
                                 StatSummaryCard(
                                     title = strings.latestResultLabel,
-                                    value = String.format("%.1f %s", latest, selectedBodyMetric.unit),
+                                    value = String.format(Locale.getDefault(), "%.1f %s", latest, bodyUnit),
                                     modifier = Modifier.weight(1f)
                                 )
                                 StatSummaryCard(
                                     title = strings.totalChangeLabel,
-                                    value = String.format("%+.1f %s", diff, selectedBodyMetric.unit),
+                                    value = String.format(Locale.getDefault(), "%+.1f %s", diff, bodyUnit),
                                     modifier = Modifier.weight(1f)
                                 )
                             }
