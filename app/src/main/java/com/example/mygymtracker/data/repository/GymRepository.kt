@@ -26,8 +26,8 @@ class GymRepository(private val db: AppDatabase) {
     private val workoutDao = db.workoutDao()
     private val measurementDao = db.measurementDao()
 
-    suspend fun ensureDefaultData() {
-        db.ensureSeeded()
+    suspend fun ensureDefaultData(forceRestoreDefaults: Boolean = false) {
+        db.ensureSeeded(forceRestoreDefaults = forceRestoreDefaults)
     }
 
     // Rodzaje treningów

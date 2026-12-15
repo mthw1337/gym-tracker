@@ -95,4 +95,9 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+
+    override fun onResume() {
+        super.onResume()
+        RestTimerManager.getInstance(applicationContext).syncNow()
+    }
 }

@@ -51,11 +51,13 @@ abstract class AppDatabase : RoomDatabase() {
     }
 
     /**
-     * Uzupełnia brakujące zhardcodowane partie mięśniowe, domyślne rodzaje treningów i bazę ćwiczeń.
+     * Inicjalizuje słownik partii mięśniowych (zawsze), a domyślne rodzaje treningów i ćwiczenia
+     * dodaje wyłącznie raz na czystej bazie (chyba że wywołano ręczne przywracanie przez użytkownika).
      */
-    suspend fun ensureSeeded() {
+    suspend fun ensureSeeded(forceRestoreDefaults: Boolean = false) {
         seedMutex.withLock {
             withTransaction {
+                // 1. Zawsze upewniamy się, że istnieją zhardcodowane partie mięśniowe
                 val existingGroups = muscleGroupDao().getAllMuscleGroupsOnce()
                 val canonicalGroupIds = mutableMapOf<String, Long>()
 
@@ -74,73 +76,77 @@ abstract class AppDatabase : RoomDatabase() {
                     }
                 }
 
-                val defaultTypeNames = listOf("Push", "Pull", "Legs", "Upper", "Lower", "FBW")
+                // 2. Domyślne rodzaje treningów — dodajemy tylko gdy tabela jest pusta lub przy ręcznym przywracaniu
                 val existingTypes = workoutTypeDao().getAllWorkoutTypesOnce()
-                val existingTypeNamesLower = existingTypes.map { it.name.trim().lowercase() }.toSet()
-                val missingTypes = defaultTypeNames.filter {
-                    !existingTypeNamesLower.contains(it.lowercase())
-                }
-                if (missingTypes.isNotEmpty()) {
-                    workoutTypeDao().insertAll(missingTypes.map { WorkoutTypeEntity(name = it) })
-                }
-                val typeMap = workoutTypeDao().getAllWorkoutTypesOnce().associate { it.name to it.id }
+                if (existingTypes.isEmpty() || forceRestoreDefaults) {
+                    val defaultTypeNames = listOf("Push", "Pull", "Legs", "Upper", "Lower", "FBW")
+                    val existingTypeNamesLower = existingTypes.map { it.name.trim().lowercase() }.toSet()
+                    val missingTypes = defaultTypeNames.filter {
+                        !existingTypeNamesLower.contains(it.lowercase())
+                    }
+                    if (missingTypes.isNotEmpty()) {
+                        workoutTypeDao().insertAll(missingTypes.map { WorkoutTypeEntity(name = it) })
+                    }
 
-                val existingTypeRefs = workoutTypeDao().getAllTypeMuscleCrossRefsOnce()
-                val pushId = typeMap["Push"]
-                val needsDefaultTypeMappings = existingTypeRefs.isEmpty() ||
-                        (pushId != null && existingTypeRefs.none { it.workoutTypeId == pushId })
-                if (needsDefaultTypeMappings) {
-                    seedDefaultTypeMappings(typeMap, canonicalGroupIds)
+                    val typeMap = workoutTypeDao().getAllWorkoutTypesOnce().associate { it.name to it.id }
+                    val existingTypeRefs = workoutTypeDao().getAllTypeMuscleCrossRefsOnce()
+                    if (existingTypeRefs.isEmpty() || forceRestoreDefaults) {
+                        seedDefaultTypeMappings(typeMap, canonicalGroupIds, existingTypeRefs)
+                    }
                 }
 
-                val seededExercises = listOf(
-                    "Wyciskanie sztangi na ławce płaskiej" to listOf("Klatka piersiowa", "Triceps", "Barki"),
-                    "Wyciskanie hantli na ławce skośnej" to listOf("Klatka piersiowa", "Barki"),
-                    "Rozpiętki na maszynie (Butterfly)" to listOf("Klatka piersiowa"),
-                    "Podciąganie na drążku nachwytem" to listOf("Plecy", "Biceps", "Przedramiona"),
-                    "Wiosłowanie sztangą w opadzie" to listOf("Plecy", "Biceps"),
-                    "Ściąganie drążka wyciągu górnego" to listOf("Plecy", "Biceps"),
-                    "Wyciskanie żołnierskie (OHP)" to listOf("Barki", "Triceps"),
-                    "Wznosy hantli bokiem" to listOf("Barki"),
-                    "Bayesian Curl (uginanie na wyciągu)" to listOf("Biceps"),
-                    "Uginanie ramion na modlitewniku" to listOf("Biceps"),
-                    "Uginanie ramion chwytem młotkowym" to listOf("Biceps", "Przedramiona"),
-                    "Uginanie ramion nachwytem (Reverse Curl)" to listOf("Przedramiona", "Biceps"),
-                    "Uginanie nadgarstków ze sztangą" to listOf("Przedramiona"),
-                    "Prostowanie ramion na wyciągu górnym" to listOf("Triceps"),
-                    "Wyciskanie francuskie sztangą łamaną" to listOf("Triceps"),
-                    "Przysiad ze sztangą (High Bar)" to listOf("Czworogłowy uda", "Pośladki"),
-                    "Przysiad bułgarski z hantlami" to listOf("Czworogłowy uda", "Pośladki"),
-                    "Wyprost nóg siedząc na maszynie" to listOf("Czworogłowy uda"),
-                    "Martwy ciąg klasyczny" to listOf("Plecy", "Dwugłowy uda", "Pośladki", "Przedramiona"),
-                    "Rumuński martwy ciąg (RDL)" to listOf("Dwugłowy uda", "Pośladki"),
-                    "Uginanie nóg leżąc na maszynie" to listOf("Dwugłowy uda"),
-                    "Hip Thrust ze sztangą" to listOf("Pośladki", "Dwugłowy uda"),
-                    "Wspięcia na palce stojąc" to listOf("Łydki"),
-                    "Allahy (skłony na wyciągu górnym)" to listOf("Brzuch")
-                )
-
+                // 3. Domyślne ćwiczenia — dodajemy tylko raz na pustą bazę lub przy ręcznym przywracaniu
                 val exDao = exerciseDao()
-                val existingExercisesByName = exDao.getAllExercisesOnce().associateBy { it.name.trim().lowercase() }
-                val existingCrossRefs = exDao.getAllCrossRefsOnce()
-                    .map { it.exerciseId to it.muscleGroupId }
-                    .toSet()
+                val existingExercises = exDao.getAllExercisesOnce()
+                if (existingExercises.isEmpty() || forceRestoreDefaults) {
+                    val seededExercises = listOf(
+                        "Wyciskanie sztangi na ławce płaskiej" to listOf("Klatka piersiowa", "Triceps", "Barki"),
+                        "Wyciskanie hantli na ławce skośnej" to listOf("Klatka piersiowa", "Barki"),
+                        "Rozpiętki na maszynie (Butterfly)" to listOf("Klatka piersiowa"),
+                        "Podciąganie na drążku nachwytem" to listOf("Plecy", "Biceps", "Przedramiona"),
+                        "Wiosłowanie sztangą w opadzie" to listOf("Plecy", "Biceps"),
+                        "Ściąganie drążka wyciągu górnego" to listOf("Plecy", "Biceps"),
+                        "Wyciskanie żołnierskie (OHP)" to listOf("Barki", "Triceps"),
+                        "Wznosy hantli bokiem" to listOf("Barki"),
+                        "Bayesian Curl (uginanie na wyciągu)" to listOf("Biceps"),
+                        "Uginanie ramion na modlitewniku" to listOf("Biceps"),
+                        "Uginanie ramion chwytem młotkowym" to listOf("Biceps", "Przedramiona"),
+                        "Uginanie ramion nachwytem (Reverse Curl)" to listOf("Przedramiona", "Biceps"),
+                        "Uginanie nadgarstków ze sztangą" to listOf("Przedramiona"),
+                        "Prostowanie ramion na wyciągu górnym" to listOf("Triceps"),
+                        "Wyciskanie francuskie sztangą łamaną" to listOf("Triceps"),
+                        "Przysiad ze sztangą (High Bar)" to listOf("Czworogłowy uda", "Pośladki"),
+                        "Przysiad bułgarski z hantlami" to listOf("Czworogłowy uda", "Pośladki"),
+                        "Wyprost nóg siedząc na maszynie" to listOf("Czworogłowy uda"),
+                        "Martwy ciąg klasyczny" to listOf("Plecy", "Dwugłowy uda", "Pośladki", "Przedramiona"),
+                        "Rumuński martwy ciąg (RDL)" to listOf("Dwugłowy uda", "Pośladki"),
+                        "Uginanie nóg leżąc na maszynie" to listOf("Dwugłowy uda"),
+                        "Hip Thrust ze sztangą" to listOf("Pośladki", "Dwugłowy uda"),
+                        "Wspięcia na palce stojąc" to listOf("Łydki"),
+                        "Allahy (skłony na wyciągu górnym)" to listOf("Brzuch")
+                    )
 
-                for ((exName, groups) in seededExercises) {
-                    val existing = existingExercisesByName[exName.lowercase()]
-                    val exId = existing?.id ?: exDao.insert(ExerciseEntity(name = exName, notes = ""))
+                    val existingExercisesByName = existingExercises.associateBy { it.name.trim().lowercase() }
+                    val existingCrossRefs = exDao.getAllCrossRefsOnce()
+                        .map { it.exerciseId to it.muscleGroupId }
+                        .toSet()
 
-                    val missingRefs = groups.mapNotNull { gName ->
-                        canonicalGroupIds[gName]?.let { gId ->
-                            if (!existingCrossRefs.contains(exId to gId)) {
-                                ExerciseMuscleGroupCrossRef(exerciseId = exId, muscleGroupId = gId)
-                            } else {
-                                null
+                    for ((exName, groups) in seededExercises) {
+                        val existing = existingExercisesByName[exName.lowercase()]
+                        val exId = existing?.id ?: exDao.insert(ExerciseEntity(name = exName, notes = ""))
+
+                        val missingRefs = groups.mapNotNull { gName ->
+                            canonicalGroupIds[gName]?.let { gId ->
+                                if (!existingCrossRefs.contains(exId to gId)) {
+                                    ExerciseMuscleGroupCrossRef(exerciseId = exId, muscleGroupId = gId)
+                                } else {
+                                    null
+                                }
                             }
                         }
-                    }
-                    if (missingRefs.isNotEmpty()) {
-                        exDao.insertCrossRefs(missingRefs)
+                        if (missingRefs.isNotEmpty()) {
+                            exDao.insertCrossRefs(missingRefs)
+                        }
                     }
                 }
             }
@@ -149,7 +155,8 @@ abstract class AppDatabase : RoomDatabase() {
 
     private suspend fun seedDefaultTypeMappings(
         typeMap: Map<String, Long>,
-        groupMap: Map<String, Long>
+        groupMap: Map<String, Long>,
+        existingTypeRefs: List<WorkoutTypeMuscleGroupCrossRef>
     ) {
         val defaultMappings = mapOf(
             "Push" to listOf("Klatka piersiowa", "Barki", "Triceps"),
@@ -160,12 +167,15 @@ abstract class AppDatabase : RoomDatabase() {
             "FBW" to HardcodedMuscleGroups.ALL_NAMES
         )
 
+        val existingSet = existingTypeRefs.map { it.workoutTypeId to it.muscleGroupId }.toSet()
         val refs = mutableListOf<WorkoutTypeMuscleGroupCrossRef>()
         for ((typeName, groupNames) in defaultMappings) {
             val typeId = typeMap[typeName] ?: continue
             for (gName in groupNames) {
                 val gId = groupMap[gName] ?: continue
-                refs.add(WorkoutTypeMuscleGroupCrossRef(workoutTypeId = typeId, muscleGroupId = gId))
+                if (!existingSet.contains(typeId to gId)) {
+                    refs.add(WorkoutTypeMuscleGroupCrossRef(workoutTypeId = typeId, muscleGroupId = gId))
+                }
             }
         }
         if (refs.isNotEmpty()) {
@@ -219,7 +229,7 @@ abstract class AppDatabase : RoomDatabase() {
             override fun onOpen(db: SupportSQLiteDatabase) {
                 super.onOpen(db)
                 CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
-                    getInstance(appContext).ensureSeeded()
+                    getInstance(appContext).ensureSeeded(forceRestoreDefaults = false)
                 }
             }
         }

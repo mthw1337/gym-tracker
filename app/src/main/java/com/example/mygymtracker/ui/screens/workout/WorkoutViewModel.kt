@@ -160,6 +160,9 @@ class WorkoutViewModel(private val repository: GymRepository) : ViewModel() {
     }
 
     fun updateSetInput(blockId: Long, setIndex: Int, weight: String? = null, reps: String? = null) {
+        val cleanWeight = weight?.let { UnitConverter.sanitizeDecimalInput(it) }
+        val cleanReps = reps?.let { UnitConverter.sanitizeIntegerInput(it) }
+
         _uiState.update { state ->
             state.copy(
                 exerciseBlocks = state.exerciseBlocks.map { block ->
@@ -167,8 +170,8 @@ class WorkoutViewModel(private val repository: GymRepository) : ViewModel() {
                         val updatedSets = block.sets.mapIndexed { idx, set ->
                             if (idx == setIndex) {
                                 set.copy(
-                                    weightInput = weight ?: set.weightInput,
-                                    repsInput = reps ?: set.repsInput
+                                    weightInput = cleanWeight ?: set.weightInput,
+                                    repsInput = cleanReps ?: set.repsInput
                                 )
                             } else set
                         }
@@ -220,6 +223,9 @@ class WorkoutViewModel(private val repository: GymRepository) : ViewModel() {
         weight: String? = null,
         reps: String? = null
     ) {
+        val cleanWeight = weight?.let { UnitConverter.sanitizeDecimalInput(it) }
+        val cleanReps = reps?.let { UnitConverter.sanitizeIntegerInput(it) }
+
         _uiState.update { state ->
             state.copy(
                 exerciseBlocks = state.exerciseBlocks.map { block ->
@@ -229,8 +235,8 @@ class WorkoutViewModel(private val repository: GymRepository) : ViewModel() {
                                 val updatedDrops = set.drops.mapIndexed { dIdx, drop ->
                                     if (dIdx == dropIndex) {
                                         drop.copy(
-                                            weightInput = weight ?: drop.weightInput,
-                                            repsInput = reps ?: drop.repsInput
+                                            weightInput = cleanWeight ?: drop.weightInput,
+                                            repsInput = cleanReps ?: drop.repsInput
                                         )
                                     } else drop
                                 }
@@ -359,45 +365,73 @@ class WorkoutViewModel(private val repository: GymRepository) : ViewModel() {
         }
 
         val setsToSave = mutableListOf<WorkoutSetEntity>()
-        current.exerciseBlocks.forEachIndexed { exOrder, block ->
+
+        for ((exOrder, block) in current.exerciseBlocks.withIndex()) {
             var validSetNumber = 0
-            block.sets.forEach { setDraft ->
+            for ((setIdx, setDraft) in block.sets.withIndex()) {
+                val hasWeight = setDraft.weightInput.isNotBlank()
+                val hasReps = setDraft.repsInput.isNotBlank()
+
+                // Całkowicie pusty wiersz serii pomijamy
+                if (!hasWeight && !hasReps) continue
+
                 val weightKg = UnitConverter.parseWeightToKg(setDraft.weightInput, unitSystem)
-                val reps = setDraft.repsInput.toIntOrNull()
-                if (weightKg != null && reps != null && reps > 0) {
-                    validSetNumber += 1
+                val reps = UnitConverter.parsePositiveReps(setDraft.repsInput)
+
+                if (weightKg == null || reps == null) {
+                    _uiState.update {
+                        it.copy(
+                            statusMessage = "Uzupełnij poprawny ciężar (> 0) i liczbę powtórzeń w serii ${setIdx + 1} (${block.exercise.name})."
+                        )
+                    }
+                    return
+                }
+
+                validSetNumber += 1
+                setsToSave.add(
+                    WorkoutSetEntity(
+                        sessionId = 0,
+                        exerciseId = block.exercise.id,
+                        exerciseOrder = exOrder,
+                        setNumber = validSetNumber,
+                        weightKg = weightKg,
+                        reps = reps,
+                        isDropSet = false,
+                        dropOrder = 0
+                    )
+                )
+
+                var validDropOrder = 0
+                for ((dropIdx, dropDraft) in setDraft.drops.withIndex()) {
+                    val hasDropW = dropDraft.weightInput.isNotBlank()
+                    val hasDropR = dropDraft.repsInput.isNotBlank()
+                    if (!hasDropW && !hasDropR) continue
+
+                    val dWeightKg = UnitConverter.parseWeightToKg(dropDraft.weightInput, unitSystem)
+                    val dReps = UnitConverter.parsePositiveReps(dropDraft.repsInput)
+
+                    if (dWeightKg == null || dReps == null) {
+                        _uiState.update {
+                            it.copy(
+                                statusMessage = "Uzupełnij poprawny ciężar (> 0) i powtórzenia w drop secie ${dropIdx + 1} (${block.exercise.name})."
+                            )
+                        }
+                        return
+                    }
+
+                    validDropOrder += 1
                     setsToSave.add(
                         WorkoutSetEntity(
                             sessionId = 0,
                             exerciseId = block.exercise.id,
                             exerciseOrder = exOrder,
                             setNumber = validSetNumber,
-                            weightKg = weightKg,
-                            reps = reps,
-                            isDropSet = false,
-                            dropOrder = 0
+                            weightKg = dWeightKg,
+                            reps = dReps,
+                            isDropSet = true,
+                            dropOrder = validDropOrder
                         )
                     )
-                    var validDropOrder = 0
-                    setDraft.drops.forEach { dropDraft ->
-                        val dWeightKg = UnitConverter.parseWeightToKg(dropDraft.weightInput, unitSystem)
-                        val dReps = dropDraft.repsInput.toIntOrNull()
-                        if (dWeightKg != null && dReps != null && dReps > 0) {
-                            validDropOrder += 1
-                            setsToSave.add(
-                                WorkoutSetEntity(
-                                    sessionId = 0,
-                                    exerciseId = block.exercise.id,
-                                    exerciseOrder = exOrder,
-                                    setNumber = validSetNumber,
-                                    weightKg = dWeightKg,
-                                    reps = dReps,
-                                    isDropSet = true,
-                                    dropOrder = validDropOrder
-                                )
-                            )
-                        }
-                    }
                 }
             }
         }

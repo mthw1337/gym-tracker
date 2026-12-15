@@ -52,7 +52,9 @@ class MeasurementsViewModel(private val repository: GymRepository) : ViewModel()
 
     // Zakładka: Waga
     fun updateWeightDate(millis: Long) = _weightForm.update { it.copy(dateMillis = millis) }
-    fun updateWeightInput(v: String) = _weightForm.update { it.copy(weightInput = v) }
+    fun updateWeightInput(v: String) = _weightForm.update {
+        it.copy(weightInput = UnitConverter.sanitizeDecimalInput(v), showValidationErrors = false)
+    }
 
     fun saveWeight(unitSystem: UnitSystem) {
         val f = _weightForm.value
@@ -94,25 +96,37 @@ class MeasurementsViewModel(private val repository: GymRepository) : ViewModel()
 
     // Zakładka: Obwody
     fun updateCircumferenceDate(millis: Long) = _circumferenceForm.update { it.copy(dateMillis = millis) }
-    fun updateThigh(v: String) = _circumferenceForm.update { it.copy(thighInput = v, showValidationErrors = false) }
-    fun updateAbdomen(v: String) = _circumferenceForm.update { it.copy(abdomenInput = v, showValidationErrors = false) }
-    fun updateChest(v: String) = _circumferenceForm.update { it.copy(chestInput = v, showValidationErrors = false) }
-    fun updateArm(v: String) = _circumferenceForm.update { it.copy(armInput = v, showValidationErrors = false) }
-    fun updateCalf(v: String) = _circumferenceForm.update { it.copy(calfInput = v, showValidationErrors = false) }
-    fun updateGlutes(v: String) = _circumferenceForm.update { it.copy(glutesInput = v, showValidationErrors = false) }
+    fun updateThigh(v: String) = _circumferenceForm.update {
+        it.copy(thighInput = UnitConverter.sanitizeDecimalInput(v), showValidationErrors = false)
+    }
+    fun updateAbdomen(v: String) = _circumferenceForm.update {
+        it.copy(abdomenInput = UnitConverter.sanitizeDecimalInput(v), showValidationErrors = false)
+    }
+    fun updateChest(v: String) = _circumferenceForm.update {
+        it.copy(chestInput = UnitConverter.sanitizeDecimalInput(v), showValidationErrors = false)
+    }
+    fun updateArm(v: String) = _circumferenceForm.update {
+        it.copy(armInput = UnitConverter.sanitizeDecimalInput(v), showValidationErrors = false)
+    }
+    fun updateCalf(v: String) = _circumferenceForm.update {
+        it.copy(calfInput = UnitConverter.sanitizeDecimalInput(v), showValidationErrors = false)
+    }
+    fun updateGlutes(v: String) = _circumferenceForm.update {
+        it.copy(glutesInput = UnitConverter.sanitizeDecimalInput(v), showValidationErrors = false)
+    }
 
     fun saveCircumferences(unitSystem: UnitSystem) {
         val f = _circumferenceForm.value
-        val thigh = UnitConverter.parseLengthToCm(f.thighInput, unitSystem)?.takeIf { it > 0.0 }
-        val abdomen = UnitConverter.parseLengthToCm(f.abdomenInput, unitSystem)?.takeIf { it > 0.0 }
-        val chest = UnitConverter.parseLengthToCm(f.chestInput, unitSystem)?.takeIf { it > 0.0 }
-        val arm = UnitConverter.parseLengthToCm(f.armInput, unitSystem)?.takeIf { it > 0.0 }
-        val calf = UnitConverter.parseLengthToCm(f.calfInput, unitSystem)?.takeIf { it > 0.0 }
-        val glutes = UnitConverter.parseLengthToCm(f.glutesInput, unitSystem)?.takeIf { it > 0.0 }
+        val thigh = UnitConverter.parseLengthToCm(f.thighInput, unitSystem)
+        val abdomen = UnitConverter.parseLengthToCm(f.abdomenInput, unitSystem)
+        val chest = UnitConverter.parseLengthToCm(f.chestInput, unitSystem)
+        val arm = UnitConverter.parseLengthToCm(f.armInput, unitSystem)
+        val calf = UnitConverter.parseLengthToCm(f.calfInput, unitSystem)
+        val glutes = UnitConverter.parseLengthToCm(f.glutesInput, unitSystem)
 
         if (listOf(thigh, abdomen, chest, arm, calf, glutes).all { it == null }) {
             _circumferenceForm.update { it.copy(showValidationErrors = true) }
-            _message.value = "Wpisz przynajmniej jeden obwód / Enter at least one measurement."
+            _message.value = "Wpisz przynajmniej jeden poprawny obwód / Enter at least one valid measurement."
             return
         }
 
